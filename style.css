@@ -1,0 +1,36 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+}
+
+#startOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  background: #5b5652;
+  color: #afff00;
+  font-family: sans-serif;
+  cursor: pointer;
+  transition: opacity 0.4s ease;
+}
+
+#startOverlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#startOverlay p {
+  margin: 0;
+  font-size: clamp(16px, 3vw, 28px);
+  letter-spacing: 0.02em;
+}
