@@ -286,7 +286,7 @@ let glyphOutlines = []; // precomputed contours: [{pts:[{x,y}], nx:[], ny:[], t:
 // repeated `tileCount` times side-by-side across the real canvas (matching
 // the tall, rotated, repeated look of the reference composition).
 //
-// web.html sets window.POSTER_LAYOUT = "web" for the desktop website
+// index.html sets window.POSTER_LAYOUT = "web" for the desktop website
 // version instead: one horizontal text block, no rotation, no repeats.
 const isWeb = window.POSTER_LAYOUT === "web";
 let layoutW = 0;
