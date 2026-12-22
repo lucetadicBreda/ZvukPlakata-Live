@@ -285,11 +285,20 @@ let glyphOutlines = []; // precomputed contours: [{pts:[{x,y}], nx:[], ny:[], t:
 // layoutW x layoutH, then that whole composition gets rotated 90° and
 // repeated `tileCount` times side-by-side across the real canvas (matching
 // the tall, rotated, repeated look of the reference composition).
+//
+// web.html sets window.POSTER_LAYOUT = "web" for the desktop website
+// version instead: one horizontal text block, no rotation, no repeats.
+const isWeb = window.POSTER_LAYOUT === "web";
 let layoutW = 0;
 let layoutH = 0;
-let tileCount = 3;
+let tileCount = isWeb ? 1 : 3;
 
 function updateLayoutSize() {
+  if (isWeb) {
+    layoutW = width;
+    layoutH = height;
+    return;
+  }
   layoutW = height; // becomes the vertical extent after rotation
   layoutH = width / tileCount; // becomes each tile's width after rotation
 }
@@ -424,6 +433,36 @@ function processContour(pts, special) {
   return { pts, nx, ny, t, special: !!special };
 }
 
+// Per-character widths and total width of one line at the given size.
+// textFont() and textSize() must already be set to match.
+function measureLine(line, size) {
+  let spacing = line.spacing !== undefined ? line.spacing : size * 0.01;
+  let widths = [];
+  let totalWidth = 0;
+  for (let ch of line.text) {
+    let w = textWidth(ch);
+    widths.push(w);
+    totalWidth += w + spacing;
+  }
+  totalWidth -= spacing;
+  return { widths, spacing, totalWidth };
+}
+
+// Web layout: the largest type size at which the whole block still fits
+// on screen, leaving a margin for the wave motion.
+function fitPointSize() {
+  const ref = 100;
+  let widest = 0;
+  for (let line of lines) {
+    textFont(line.font === "bold" ? fontBold : fontMedium);
+    textSize(ref);
+    widest = max(widest, measureLine(line, ref).totalWidth);
+  }
+  let byWidth = (layoutW * 0.86 * ref) / widest;
+  let byHeight = (layoutH * 0.8) / (lines.length * 0.95);
+  return min(byWidth, byHeight);
+}
+
 // Builds `glyphOutlines`: every contour of every glyph in the layout,
 // positioned exactly like the poster text, ready to be drawn as
 // wave-animated duplicated outlines.
@@ -433,9 +472,8 @@ function processContour(pts, special) {
 function buildGlyphOutlines() {
   glyphOutlines = [];
 
-  let pointSize = layoutW * 0.072;
+  let pointSize = isWeb ? fitPointSize() : layoutW * 0.072;
   let leading = pointSize * 0.95;
-  let letterSpacing = pointSize * 0.01;
 
   let totalHeight = leading * lines.length;
   let startY = layoutH / 2 - totalHeight / 2 + leading / 2;
@@ -450,16 +488,7 @@ function buildGlyphOutlines() {
     let desc = textDescent();
     let baseline = startY + i * leading + (asc - desc) / 2;
 
-    let spacing = line.spacing !== undefined ? line.spacing : letterSpacing;
-
-    let widths = [];
-    let totalWidth = 0;
-    for (let ch of line.text) {
-      let w = textWidth(ch);
-      widths.push(w);
-      totalWidth += w + spacing;
-    }
-    totalWidth -= spacing;
+    let { widths, spacing, totalWidth } = measureLine(line, pointSize);
 
     let x = layoutW / 2 - totalWidth / 2;
 
@@ -517,9 +546,9 @@ function draw() {
 
   // Real mic levels for normal talking/background noise are usually in the
   // 0.01 - 0.2 range (not anywhere near 0.5), so map from a much smaller,
-  // more sensitive range. Scaled against layoutW since glyph coordinates
-  // live in the virtual layout space, not the real canvas space.
-  let amp = map(smoothedVol, 0, 0.2, 2, layoutW * 0.05, true);
+  // more sensitive range. Scaled against the screen height (which is
+  // layoutW in the rotated poster layout).
+  let amp = map(smoothedVol, 0, 0.2, 2, height * 0.05, true);
   let speed = map(smoothedVol, 0, 0.2, 0.03, 0.3, true);
 
   let copies = 6; // how many duplicated outlines are stacked in place
@@ -557,7 +586,7 @@ function draw() {
     let tileCenterX = tileW * i + tileW / 2;
     let x = lerp(tileCenterX, width / 2, pullToCenter);
     translate(x, height / 2);
-    rotate(-HALF_PI);
+    if (!isWeb) rotate(-HALF_PI);
     translate(-layoutW / 2, -layoutH / 2);
 
     for (let g = 0; g < glyphOutlines.length; g++) {
@@ -592,7 +621,7 @@ function draw() {
           8 + Math.round(chaosAmount * 20) + Math.round(pitchKick * 10);
         let burstSpeed = 0.05 + chaosAmount * 0.5 + pitchKick * 0.4;
         let ampFarBase =
-          amp * (1 + chaosAmount * 2) + chaosAmount * layoutW * 0.35;
+          amp * (1 + chaosAmount * 2) + chaosAmount * height * 0.35;
 
         strokeWeight(1);
         for (let zk = 0; zk < burstCopies; zk++) {
@@ -601,7 +630,7 @@ function draw() {
           let noiseSeed = g * 13.7 + zk * 3.1;
           let jitter = (noise(noiseSeed, frameCount * 0.02) - 0.5) * 2;
           let ampFar =
-            ampFarBase * (0.5 + zk / burstCopies) + jitter * layoutW * 0.03;
+            ampFarBase * (0.5 + zk / burstCopies) + jitter * height * 0.03;
 
           beginShape();
           for (let j = 0; j < n; j++) {

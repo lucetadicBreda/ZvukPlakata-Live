@@ -40,7 +40,8 @@ page to trigger the microphone permission prompt.
 ## Project structure
 
 ```
-index.html              Entry point
+index.html              Entry point (rotated, repeated poster)
+web.html                Desktop website version (one horizontal text block)
 sketch.js               p5.js sketch + mic handling
 style.css               Page/overlay styling
 FONT/                    Custom typefaces used for the poster text
